@@ -8,7 +8,7 @@ import CacheTypes;
 typedef enum {Eq, Neq, Lt, Ltu, Ge, Geu} BrFunc;
 
 // AUIPC added for this lab - Add Upper Immediate to PC
-typedef enum {OP, OPIMM, BRANCH, LUI, JAL, JALR, LOAD, STORE, AUIPC, Unsupported} IType;
+typedef enum {OP, OPIMM, BRANCH, LUI, JAL, JALR, LOAD, STORE, AUIPC, PACKMUL, Unsupported} IType;
 
 // Return type for Decode function
 typedef struct {

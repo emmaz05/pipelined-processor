@@ -220,7 +220,10 @@ function DecodedInst decode(Bit#(32) inst);
                     7'b0000000: dInst.aluFunc = Add;
                     7'b0100000: dInst.aluFunc = Sub;
                     7'b0000001: dInst.aluFunc = Mul;
-                    7'b0000011: dInst.aluFunc = PackMul;
+                    7'b0000011: begin
+                        dInst.aluFunc = PackMul;
+                        dInst.iType = PACKMUL;
+                    end
                     default: dInst.iType = Unsupported;
                 endcase
 

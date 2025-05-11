@@ -201,19 +201,6 @@ function Bit#(32) alu(Bit#(32) a, Bit#(32) b, AluFunc func);
     end else if (func == Slt || func == Sltu) begin
         Bit #(1) isSigned = (func == Slt)? 1 : 0;
         ret = zeroExtend(lt32(a, b, isSigned));
-    end else if (func == PackMul) begin
-        Bit#(16) su0 = zeroExtend(a[ 7: 0]) ;
-        Bit#(16) su1 = zeroExtend(a[15: 8]) ;
-        Bit#(16) su2 = zeroExtend(a[23:16]) ;
-        Bit#(16) su3 = zeroExtend(a[31:24]) ;
-
-        Bit#(16) sy0 = signExtend(b[ 7: 0]) ;
-        Bit#(16) sy1 = signExtend(b[15: 8]) ;
-        Bit#(16) sy2 = signExtend(b[23:16]) ;
-        Bit#(16) sy3 = signExtend(b[31:24]) ;
-
-        Bit#(32) sum = fastAdd#(32)(signExtend(fastAdd#(32)(signExtend(su0 * sy0), signExtend(su1 * sy1), 0)), signExtend(fastAdd#(32)(signExtend(su2 * sy2), signExtend(su3 * sy3), 0)), 0);
-        ret = sum;
     end else begin
         ShiftType sft_type = (func == Sll)? LeftShift : LogicalRightShift;
         sft_type = (func == Sra)? ArithmeticRightShift : sft_type;

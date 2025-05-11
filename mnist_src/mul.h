@@ -13,15 +13,15 @@ uint32_t __mulsi3 (uint32_t a, uint32_t b) {
     //
     // asm volatile (".insn r 0b0110011, 0b000, 0b0000001, %0, %1, %2" : "=r" (result) : "r"(a), "r"(b)); 
  
-    // // while (b) {
-    // //     if (b & 1) {
-    // //         result += a;
-    // //     }
-    // //     a = a << 1;
-    // //     b = b >> 1;
-    // // }
-    // return result;
-    return packmul(a, b);
+    while (b) {
+        if (b & 1) {
+            result += a;
+        }
+        a = a << 1;
+        b = b >> 1;
+    }
+    return result;
+    // return packmul(a, b);
 }
 
 // Same as above but for 64 bit multiplication
@@ -47,7 +47,7 @@ uint64_t __muldi3 (uint64_t a, uint64_t b) {
 }
 
 // SUGGESTED: Integrate into model.c and then implement in hardware
-int32_t packmul(uint32_t input_i, uint32_t filter_i) {
+static inline int32_t packmul(uint32_t input_i, uint32_t filter_i) {
     // input_i and filter_i each hold four adjacent int8_t numbers cast to a single uint32_t
 
     // NOTE: Packed elements of input buffer should be treated as unsigned.

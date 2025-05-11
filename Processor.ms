@@ -1,5 +1,5 @@
 import ProcTypes;
-
+import ALU;
 import RegisterFile;
 import Decode;
 import Execute;
@@ -43,8 +43,16 @@ typedef struct {
     IType iType;
     Maybe#(RIndx) dst;
     Word data;
+    PackMul products;
     // Add anything you need
 } E2W;
+
+typedef struct {
+    Bit#(32) p0;
+    Bit#(32) p1;
+    Bit#(32) p2;
+    Bit#(32) p3;
+} PackMul;
 
 
 // Fetch stage, including pc and instruction memory/cache
@@ -198,6 +206,12 @@ module Processor;
                     e2w_v.data = fromMaybe(?, dCache.data);
                 end
             end 
+
+            if (e2w_v.iType == PACKMUL) begin
+                PackMul products = e2w_v.products;
+                e2w_v.data = fastAdd#(32)(signExtend(fastAdd#(32)(products.p0, products.p1, 0)), signExtend(fastAdd#(32)(products.p2, products.p3, 0)), 0);
+            end 
+
             // $display("ddata stall, %d", dDataStall);
             if (!dDataStall) begin
                 if (isValid(e2w_v.dst)) begin
@@ -264,9 +278,26 @@ module Processor;
             end 
             // $display("dreqstall, %d at addr %h", dReqStall, d2e_v.pc);
             if (!dReqStall && !dDataStall) begin
-                e2w <= Valid(E2W {pc: d2e_v.pc, iType: eInst.iType, dst: eInst.dst, data: eInst.data});
+
+                PackMul products = PackMul{p0: 0, p1: 0, p2: 0, p3: 0};
+                if (eInst.iType == PACKMUL) begin
+                    Bit#(16) a0 = zeroExtend(d2e_v.rVal1[ 7: 0]) ;
+                    Bit#(16) a1 = zeroExtend(d2e_v.rVal1[15: 8]) ;
+                    Bit#(16) a2 = zeroExtend(d2e_v.rVal1[23:16]) ;
+                    Bit#(16) a3 = zeroExtend(d2e_v.rVal1[31:24]) ;
+
+                    Bit#(16) b0 = signExtend(d2e_v.rVal2[ 7: 0]) ;
+                    Bit#(16) b1 = signExtend(d2e_v.rVal2[15: 8]) ;
+                    Bit#(16) b2 = signExtend(d2e_v.rVal2[23:16]) ;
+                    Bit#(16) b3 = signExtend(d2e_v.rVal2[31:24]) ;
+                    products.p0 = signExtend(a0 * b0);
+                    products.p1 = signExtend(a1 * b1);
+                    products.p2 = signExtend(a2 * b2);
+                    products.p3 = signExtend(a3 * b3);
+                end 
+                e2w <= Valid(E2W {pc: d2e_v.pc, iType: eInst.iType, dst: eInst.dst, data: eInst.data, products: products});
                 dstE = fromMaybe(0, eInst.dst);
-                dataE = (eInst.iType != LOAD)? Valid(eInst.data) : Invalid;
+                dataE = (eInst.iType != LOAD && eInst.iType != PACKMUL)? Valid(eInst.data) : Invalid;
             end else if (!dDataStall) begin
                 e2w <= Invalid;
             end
