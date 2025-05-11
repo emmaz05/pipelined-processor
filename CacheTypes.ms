@@ -2,7 +2,7 @@
 ////////////////////////////////////////
 import SRAM;
 
-// typedef Bit#(32) Word; // Defined in ProcTypes.ms
+typedef Bit#(32) Word;
 
 //// Memory Request (for cache's req input)
 typedef enum { Lw, Lh, Lhu, Lb, Lbu, Sw, Sh, Sb } MemFunc;

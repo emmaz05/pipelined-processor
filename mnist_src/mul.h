@@ -13,15 +13,15 @@ uint32_t __mulsi3 (uint32_t a, uint32_t b) {
     //
     // asm volatile (".insn r 0b0110011, 0b000, 0b0000001, %0, %1, %2" : "=r" (result) : "r"(a), "r"(b)); 
  
-    while (b) {
-        if (b & 1) {
-            result += a;
-        }
-        a = a << 1;
-        b = b >> 1;
-    }
-    return result;
-
+    // // while (b) {
+    // //     if (b & 1) {
+    // //         result += a;
+    // //     }
+    // //     a = a << 1;
+    // //     b = b >> 1;
+    // // }
+    // return result;
+    return packmul(a, b);
 }
 
 // Same as above but for 64 bit multiplication
@@ -51,16 +51,21 @@ int32_t packmul(uint32_t input_i, uint32_t filter_i) {
     // input_i and filter_i each hold four adjacent int8_t numbers cast to a single uint32_t
 
     // NOTE: Packed elements of input buffer should be treated as unsigned.
-    uint8_t a[4]; *(uint32_t*)a = input_i;
-    int8_t b[4]; *(uint32_t*)b = filter_i; 
+    // uint8_t a[4]; *(uint32_t*)a = input_i;
+    // int8_t b[4]; *(uint32_t*)b = filter_i; 
 
-    // NOTE: software implementation of packmul relies on working 32 bit multiplication
-    return (
-        ((int32_t)a[0] * (int32_t)b[0]) +
-        ((int32_t)a[1] * (int32_t)b[1]) +
-        ((int32_t)a[2] * (int32_t)b[2]) +
-        ((int32_t)a[3] * (int32_t)b[3])
-    );
+    // // NOTE: software implementation of packmul relies on working 32 bit multiplication
+    // return (
+    //     ((int32_t)a[0] * (int32_t)b[0]) +
+    //     ((int32_t)a[1] * (int32_t)b[1]) +
+    //     ((int32_t)a[2] * (int32_t)b[2]) +
+    //     ((int32_t)a[3] * (int32_t)b[3])
+    // );
+
+    int32_t result;
+    asm volatile (".insn r 0b0110011, 0b000, 0b0000011, %0, %1, %2" : "=r"(result) :  "r"(input_i), "r"(filter_i));
+    return result;
+
 }
 
 #endif

@@ -22,20 +22,91 @@ void fully_connected(const int8_t* input, const int32_t input_ch, const int8_t* 
                      const int32_t output_ch, const int32_t input_offset, const int32_t output_offset,
                      const int32_t multiplier, const int32_t shift) {
     
-    for (int oc = 0; oc < output_ch; oc++) {
-        int accumulator = 0;
-        for (int ic = 0; ic < input_ch; ic++) {
-            accumulator += ((int32_t)input[ic] + input_offset) * (int32_t)filter[oc * input_ch + ic];
+    // for (int oc = 0; oc < output_ch; oc++) {
+    //     int accumulator = 0;
+    //     for (int ic = 0; ic < input_ch; ic++) {
+    //         accumulator += ((int32_t)input[ic] + input_offset) * (int32_t)filter[oc * input_ch + ic];
+    //     }
+    //     // per-tensor quantization
+    //     accumulator = requantize_single_rounding(accumulator, multiplier, shift);
+    //     accumulator += output_offset;
+    //     accumulator = accumulator > OUTPUT_MAX ? OUTPUT_MAX : accumulator;
+    //     accumulator = accumulator < OUTPUT_MIN ? OUTPUT_MIN : accumulator;
+    //     output[oc] = (int8_t)(accumulator);
+    // }
+    uint32_t ADD128 = 0x80808080u;
+    int32_t  words  = (input_ch + 3) >> 2; // number of words needed
+
+    uint32_t packed_input[words];
+    for (int w = 0; w < words; ++w) {
+        packed_input[w] = (*(const uint32_t*)(input + (w << 2))) ^ ADD128;
+    }
+
+    // process output neurons in groups of 4 
+    int oc = 0;
+    for (; oc + 3 < output_ch; oc += 4) {
+        int32_t acc0 = 0, acc1 = 0, acc2 = 0, acc3 = 0;
+
+        // pointers to the rows of the weights
+        const int8_t* fptr0 = filter + oc * input_ch;
+        const int8_t* fptr1 = fptr0 + input_ch;
+        const int8_t* fptr2 = fptr1 + input_ch;
+        const int8_t* fptr3 = fptr2 + input_ch;
+
+        // inner product
+        #pragma GCC unroll 20
+        for (int w = 0; w < words; ++w) {
+            uint32_t w0 = *(const uint32_t*)(fptr0 + (w << 2));
+            uint32_t w1 = *(const uint32_t*)(fptr1 + (w << 2));
+            uint32_t w2 = *(const uint32_t*)(fptr2 + (w << 2));
+            uint32_t w3 = *(const uint32_t*)(fptr3 + (w << 2));
+
+            uint32_t in = packed_input[w];
+
+            acc0 += packmul(in, w0);
+            acc1 += packmul(in, w1);
+            acc2 += packmul(in, w2);
+            acc3 += packmul(in, w3);
         }
-        // per-tensor quantization
-        accumulator = requantize_single_rounding(accumulator, multiplier, shift);
-        accumulator += output_offset;
-        accumulator = accumulator > OUTPUT_MAX ? OUTPUT_MAX : accumulator;
-        accumulator = accumulator < OUTPUT_MIN ? OUTPUT_MIN : accumulator;
-        output[oc] = (int8_t)(accumulator);
+
+        // tail channels 
+        for (int ic = words << 2; ic < input_ch; ++ic) {
+            int32_t x = (int32_t)input[ic] + input_offset;
+            acc0 += x * filter[(oc + 0) * input_ch + ic];
+            acc1 += x * filter[(oc + 1) * input_ch + ic];
+            acc2 += x * filter[(oc + 2) * input_ch + ic];
+            acc3 += x * filter[(oc + 3) * input_ch + ic];
+        }
+
+        int32_t* accs[4] = { &acc0, &acc1, &acc2, &acc3 };
+        #pragma GCC unroll 20
+        for (int i = 0; i < 4; ++i) {
+            int32_t a = requantize_single_rounding(*accs[i], multiplier, shift) + output_offset;
+            if (a > OUTPUT_MAX) a = OUTPUT_MAX;
+            if (a < OUTPUT_MIN) a = OUTPUT_MIN;
+            output[oc + i] = (int8_t) a;
+        }
+    }
+
+    // leftover outputs
+    for (; oc < output_ch; ++oc) {
+        int32_t acc = 0;
+        const int8_t* fptr = filter + oc * input_ch;
+        
+        for (int w = 0; w < words; ++w) {
+            acc += packmul(packed_input[w], *(const uint32_t*)(fptr + (w << 2)));
+        }
+
+        #pragma GCC unroll 20
+        for (int ic = words << 2; ic < input_ch; ++ic) {
+            acc += ((int32_t)input[ic] + input_offset) * fptr[ic];
+        }
+        acc  = requantize_single_rounding(acc, multiplier, shift) + output_offset;
+        if (acc >  OUTPUT_MAX) acc =  OUTPUT_MAX;
+        if (acc <  OUTPUT_MIN) acc =  OUTPUT_MIN;
+        output[oc] = (int8_t) acc;
     }
 }
-
 
 static int8_t buffer[1100];
 

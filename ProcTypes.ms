@@ -1,11 +1,11 @@
 import ALU;
 import CacheTypes;
-typedef Bit#(32) Word;
+
 
 // ALU function enumeration is provided by imported ALU.ms
 
 // Branch function enumeration
-typedef enum {Eq, Neq, Lt, Ltu, Ge, Geu, Dbr} BrFunc;
+typedef enum {Eq, Neq, Lt, Ltu, Ge, Geu} BrFunc;
 
 // AUIPC added for this lab - Add Upper Immediate to PC
 typedef enum {OP, OPIMM, BRANCH, LUI, JAL, JALR, LOAD, STORE, AUIPC, Unsupported} IType;
@@ -79,10 +79,3 @@ typedef struct {
     Word addr;
     Word nextPc;
 } ExecInst;
-
-// Memory writes
-typedef struct {
-    MemFunc memFunc;
-    Word addr;
-    Word data;
-} MemWriteReq;
